@@ -46,54 +46,19 @@ export default function PantallaUsuarios({ navigation, usuarioActivo }: Props) {
     }, [cargarUsuarios]),
   );
 
-  const activos = usuarios.filter((u) => u.estado === "Activo").length;
-  const inactivos = usuarios.filter((u) => u.estado === "Inactivo").length;
-
   const usuariosFiltrados = usuarios.filter((u) => {
-    const coincideBusqueda =
-      u.nombre.toLowerCase().includes(busqueda.toLowerCase()) ||
-      u.correo.toLowerCase().includes(busqueda.toLowerCase());
+    const texto = busqueda.toLowerCase();
 
-    const coincideFiltro = filtro === "Todos" || u.estado === filtro;
-
-    return coincideBusqueda && coincideFiltro;
+    return (
+      (u.nombre.toLowerCase().includes(texto) ||
+        u.correo.toLowerCase().includes(texto)) &&
+      (filtro === "Todos" || u.estado === filtro)
+    );
   });
-
-  const eliminarUsuario = async (id: string) => {
-    if (id === usuarioActivo.id) {
-      Alert.alert(
-        "Acción no permitida",
-        "No puedes eliminar tu propia cuenta.",
-      );
-      return;
-    }
-
-    Alert.alert("Eliminar usuario", "¿Deseas eliminar este usuario?", [
-      { text: "Cancelar", style: "cancel" },
-      {
-        text: "Eliminar",
-        style: "destructive",
-        onPress: async () => {
-          const { error } = await supabase.rpc("eliminar_usuario", {
-            user_id: id,
-          });
-
-          if (error) {
-            Alert.alert("Error", error.message);
-          } else {
-            cargarUsuarios();
-          }
-        },
-      },
-    ]);
-  };
 
   const cambiarEstado = async (usuario: Usuario) => {
     if (usuario.id === usuarioActivo.id) {
-      Alert.alert(
-        "Acción no permitida",
-        "No puedes desactivar tu propia cuenta.",
-      );
+      Alert.alert("Aviso", "No puedes desactivar tu propia cuenta.");
       return;
     }
 
@@ -105,72 +70,77 @@ export default function PantallaUsuarios({ navigation, usuarioActivo }: Props) {
       .update({ estado: nuevoEstado })
       .eq("id", usuario.id);
 
-    if (error) {
-      Alert.alert("Error", error.message);
-    } else {
-      cargarUsuarios();
+    if (error) Alert.alert("Error", error.message);
+    else cargarUsuarios();
+  };
+
+  const eliminarUsuario = (id: string) => {
+    if (id === usuarioActivo.id) {
+      Alert.alert("Aviso", "No puedes eliminar tu propia cuenta.");
+      return;
     }
+
+    Alert.alert("Eliminar", "¿Deseas eliminar este usuario?", [
+      { text: "Cancelar", style: "cancel" },
+      {
+        text: "Eliminar",
+        style: "destructive",
+        onPress: async () => {
+          const { error } = await supabase.rpc("eliminar_usuario", {
+            user_id: id,
+          });
+
+          if (error) Alert.alert("Error", error.message);
+          else cargarUsuarios();
+        },
+      },
+    ]);
   };
 
   const renderUsuario = ({ item }: { item: Usuario }) => (
-    <View style={styles.userCard}>
-      <View style={styles.userHeader}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>
-            {item.nombre.charAt(0).toUpperCase()}
+    <View style={styles.card}>
+      <View style={styles.userInfo}>
+        <Text style={styles.name}>{item.nombre}</Text>
+        <Text style={styles.email}>{item.correo}</Text>
+
+        <View style={styles.details}>
+          <Text style={styles.role}>{item.rol}</Text>
+          <Text
+            style={[
+              styles.status,
+              { color: item.estado === "Activo" ? "#6B9D7A" : "#C47D9C" },
+            ]}
+          >
+            ● {item.estado}
           </Text>
         </View>
-
-        <View style={styles.userInfo}>
-          <Text style={styles.userName}>{item.nombre}</Text>
-          <Text style={styles.userEmail}>{item.correo}</Text>
-        </View>
-      </View>
-
-      <View style={styles.userDetails}>
-        <Text style={styles.roleText}>Rol: {item.rol}</Text>
-
-        <Text
-          style={[
-            styles.statusText,
-            item.estado === "Activo"
-              ? styles.activeText
-              : styles.inactiveText,
-          ]}
-        >
-          {item.estado}
-        </Text>
       </View>
 
       <View style={styles.actions}>
         <TouchableOpacity
           onPress={() =>
-            navigation.navigate("DetalleUsuario", {
-              usuarioId: item.id,
-            })
+            navigation.navigate("DetalleUsuario", { usuarioId: item.id })
           }
         >
-          <Text style={styles.actionText}>Ver</Text>
+          <Text style={styles.action}>Ver</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           onPress={() =>
-            navigation.navigate("EditarUsuario", {
-              usuarioId: item.id,
-            })
+            navigation.navigate("EditarUsuario", { usuarioId: item.id })
           }
         >
-          <Text style={styles.editText}>Editar</Text>
+          <Text style={styles.action}>Editar</Text>
         </TouchableOpacity>
 
         <TouchableOpacity onPress={() => cambiarEstado(item)}>
-          <Text style={styles.statusAction}>
+          <Text style={styles.action}>
             {item.estado === "Activo" ? "Desactivar" : "Activar"}
           </Text>
         </TouchableOpacity>
 
         <TouchableOpacity onPress={() => eliminarUsuario(item.id)}>
-          <Text style={styles.deleteText}>Eliminar</Text>
+          <Text style={styles.delete}>Eliminar</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -178,40 +148,17 @@ export default function PantallaUsuarios({ navigation, usuarioActivo }: Props) {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Text style={styles.backButton}>‹ Volver</Text>
-        </TouchableOpacity>
+      <TouchableOpacity onPress={() => navigation.goBack()}>
+        <Text style={styles.back}>← Regresar</Text>
+      </TouchableOpacity>
 
-        <Text style={styles.title}>Usuarios</Text>
-        <Text style={styles.subtitle}>
-          Administra las cuentas registradas.
-        </Text>
-      </View>
-
-      <View style={styles.statsContainer}>
-        <View style={styles.statItem}>
-          <Text style={styles.statNumber}>{usuarios.length}</Text>
-          <Text style={styles.statLabel}>Total</Text>
-        </View>
-
-        <View style={styles.statItem}>
-          <Text style={[styles.statNumber, { color: "#8B69A9" }]}>
-            {activos}
-          </Text>
-          <Text style={styles.statLabel}>Activos</Text>
-        </View>
-
-        <View style={styles.statItem}>
-          <Text style={[styles.statNumber, { color: "#C58BB1" }]}>
-            {inactivos}
-          </Text>
-          <Text style={styles.statLabel}>Inactivos</Text>
-        </View>
-      </View>
+      <Text style={styles.title}>Gestión de usuarios</Text>
+      <Text style={styles.subtitle}>
+        Consulta y administra las cuentas registradas.
+      </Text>
 
       <TextInput
-        style={styles.searchInput}
+        style={styles.search}
         placeholder="Buscar usuario..."
         placeholderTextColor="#A99EAE"
         value={busqueda}
@@ -223,15 +170,15 @@ export default function PantallaUsuarios({ navigation, usuarioActivo }: Props) {
           <TouchableOpacity
             key={opcion}
             style={[
-              styles.filterButton,
-              filtro === opcion && styles.selectedFilter,
+              styles.filter,
+              filtro === opcion && styles.filterSelected,
             ]}
             onPress={() => setFiltro(opcion)}
           >
             <Text
               style={[
                 styles.filterText,
-                filtro === opcion && styles.selectedFilterText,
+                filtro === opcion && styles.filterTextSelected,
               ]}
             >
               {opcion}
@@ -240,22 +187,17 @@ export default function PantallaUsuarios({ navigation, usuarioActivo }: Props) {
         ))}
       </View>
 
-      <View style={styles.listHeader}>
-        <Text style={styles.listTitle}>Lista de usuarios</Text>
-        <Text style={styles.counter}>
-          {usuariosFiltrados.length} resultados
-        </Text>
-      </View>
-
       <FlatList
         data={usuariosFiltrados}
         keyExtractor={(item) => item.id}
         renderItem={renderUsuario}
-        contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.list}
+        refreshing={loading}
+        onRefresh={cargarUsuarios}
         ListEmptyComponent={
-          <Text style={styles.emptyText}>
-            {loading ? "Cargando usuarios..." : "No se encontraron usuarios."}
+          <Text style={styles.empty}>
+            {loading ? "Cargando..." : "No se encontraron usuarios."}
           </Text>
         }
       />
@@ -264,7 +206,7 @@ export default function PantallaUsuarios({ navigation, usuarioActivo }: Props) {
         style={styles.addButton}
         onPress={() => navigation.navigate("AgregarUsuario")}
       >
-        <Text style={styles.addButtonText}>+ Agregar usuario</Text>
+        <Text style={styles.addText}>+ Agregar usuario</Text>
       </TouchableOpacity>
     </View>
   );
@@ -273,205 +215,128 @@ export default function PantallaUsuarios({ navigation, usuarioActivo }: Props) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#FAF7FC",
+    backgroundColor: "#F7F3FA",
     paddingHorizontal: 20,
-    paddingTop: 45,
+    paddingTop: 50,
   },
-  header: {
-    marginBottom: 20,
-  },
-  backButton: {
-    color: "#8B69A9",
+  back: {
+    color: "#9675AD",
     fontSize: 14,
-    marginBottom: 15,
+    marginBottom: 22,
   },
   title: {
-    fontSize: 27,
-    fontWeight: "bold",
-    color: "#29232F",
+    fontSize: 23,
+    fontWeight: "700",
+    color: "#493653",
   },
   subtitle: {
-    color: "#99909F",
-    fontSize: 13,
+    fontSize: 12,
+    color: "#998DA0",
     marginTop: 5,
+    marginBottom: 20,
   },
-  statsContainer: {
-    flexDirection: "row",
+  search: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 12,
-    paddingVertical: 14,
-    marginBottom: 18,
-    borderWidth: 1,
-    borderColor: "#EEE7F1",
-  },
-  statItem: {
-    flex: 1,
-    alignItems: "center",
-  },
-  statNumber: {
-    fontSize: 21,
-    fontWeight: "bold",
-    color: "#29232F",
-  },
-  statLabel: {
-    fontSize: 11,
-    color: "#99909F",
-    marginTop: 4,
-  },
-  searchInput: {
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#EDE3F5",
     borderRadius: 10,
     padding: 13,
     fontSize: 13,
-    color: "#29232F",
-    marginBottom: 13,
+    color: "#493653",
+    borderWidth: 1,
+    borderColor: "#E9DFEF",
+    marginBottom: 15,
   },
   filters: {
     flexDirection: "row",
-    gap: 9,
-    marginBottom: 19,
+    gap: 10,
+    marginBottom: 10,
   },
-  filterButton: {
-    backgroundColor: "#EEE7F1",
+  filter: {
     paddingVertical: 8,
     paddingHorizontal: 16,
     borderRadius: 8,
+    backgroundColor: "#EDE6F1",
   },
-  selectedFilter: {
-    backgroundColor: "#8B69A9",
+  filterSelected: {
+    backgroundColor: "#9675AD",
   },
   filterText: {
-    color: "#817587",
+    color: "#806D8A",
     fontSize: 12,
   },
-  selectedFilterText: {
+  filterTextSelected: {
     color: "#FFFFFF",
     fontWeight: "600",
   },
-  listHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 12,
-  },
-  listTitle: {
-    fontSize: 16,
-    fontWeight: "bold",
-    color: "#29232F",
-  },
-  counter: {
-    color: "#99909F",
-    fontSize: 11,
-  },
-  listContent: {
+  list: {
     paddingBottom: 15,
     flexGrow: 1,
   },
-  userCard: {
+  card: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 11,
-    borderWidth: 1,
-    borderColor: "#EEE7F1",
-  },
-  userHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  avatar: {
-    width: 38,
-    height: 38,
+    padding: 15,
     borderRadius: 10,
-    backgroundColor: "#EDE3F5",
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 11,
-  },
-  avatarText: {
-    color: "#8B69A9",
-    fontSize: 17,
-    fontWeight: "bold",
+    marginTop: 10,
+    borderLeftWidth: 4,
+    borderLeftColor: "#C5A6D8",
   },
   userInfo: {
-    flex: 1,
+    marginBottom: 12,
   },
-  userName: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#29232F",
+  name: {
+    color: "#493653",
+    fontSize: 15,
+    fontWeight: "700",
   },
-  userEmail: {
-    fontSize: 11,
-    color: "#99909F",
+  email: {
+    color: "#A49AAA",
+    fontSize: 12,
     marginTop: 4,
   },
-  userDetails: {
+  details: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginTop: 13,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: "#F1EDF3",
+    gap: 15,
+    marginTop: 9,
   },
-  roleText: {
+  role: {
+    color: "#9675AD",
     fontSize: 11,
-    color: "#99909F",
   },
-  statusText: {
+  status: {
     fontSize: 11,
     fontWeight: "600",
-  },
-  activeText: {
-    color: "#8B69A9",
-  },
-  inactiveText: {
-    color: "#C58BB1",
   },
   actions: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 17,
-    marginTop: 13,
+    gap: 16,
+    borderTopWidth: 1,
+    borderTopColor: "#F0EAF3",
+    paddingTop: 12,
   },
-  actionText: {
-    color: "#8B69A9",
+  action: {
+    color: "#9675AD",
     fontSize: 12,
     fontWeight: "600",
   },
-  editText: {
-    color: "#C58BB1",
+  delete: {
+    color: "#CE829F",
     fontSize: 12,
     fontWeight: "600",
   },
-  statusAction: {
-    color: "#8B69A9",
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  deleteText: {
-    color: "#D17D9F",
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  emptyText: {
+  empty: {
     textAlign: "center",
-    color: "#99909F",
-    marginTop: 30,
+    color: "#998DA0",
+    marginTop: 35,
     fontSize: 13,
   },
   addButton: {
-    backgroundColor: "#8B69A9",
+    backgroundColor: "#9675AD",
     padding: 14,
     borderRadius: 10,
     alignItems: "center",
-    marginBottom: 20,
-    marginTop: 8,
+    marginBottom: 15,
   },
-  addButtonText: {
+  addText: {
     color: "#FFFFFF",
     fontSize: 14,
     fontWeight: "600",
